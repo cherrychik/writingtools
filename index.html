@@ -48,13 +48,14 @@
     .btn-dark { background: #111827; color: white; margin-top: 0; }
     .btn-dark:hover { background: #374151; }
 
-    #qr-area {
+    #link-area {
       margin-top: 24px; padding-top: 20px; border-top: 2px dashed #e5e7eb;
-      display: none; flex-direction: column; align-items: center; text-align: center;
+      display: none; flex-direction: column; gap: 10px;
     }
-    #qrcode { padding: 16px; background: white; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin: 12px 0; }
-    #qrcode img { display: block; width: 220px; height: 220px; }
-    .share-link { font-size: 0.9rem; font-weight: 700; color: #4f46e5; word-break: break-all; margin-top: 8px; display: inline-block; padding: 8px 14px; background: #eef2ff; border-radius: 10px; text-decoration: none; }
+    .url-box {
+      width: 100%; padding: 12px; background: #f8fafc; border: 2px solid #cbd5e1;
+      border-radius: 10px; font-size: 0.85rem; color: #334155;
+    }
 
     .task-badge {
       display: inline-block; background: #eef2ff; color: var(--primary);
@@ -96,7 +97,7 @@
 <div class="container">
   <div id="teacher-view" style="display: none;">
     <h1>🍎 영어 작문 과제 출제 (교사용)</h1>
-    <p class="subtitle">학생용 빈칸 틀과 채점 기준이 될 모범 답안을 입력하면<br>맞춤형 AI 채점 QR코드가 생성됩니다.</p>
+    <p class="subtitle">학생용 빈칸 틀과 모범 답안을 입력하면<br>학생 전용 접속 주소가 생성됩니다.</p>
 
     <div class="field-group">
       <label class="label">1. 오늘의 학습 주제 (선택)</label>
@@ -115,17 +116,18 @@
     <div class="field-group">
       <label class="label">3. 모범 답안 / 예시 에세이 (AI 채점 기준용)</label>
       <div class="hint">
-        🎯 AI가 이 모범 답안의 <b>문법 구조와 표현 수준</b>을 기준으로 학생 글을 채점합니다. (학생 화면에는 미리 보이지 않습니다)
+        🎯 AI가 이 모범 답안의 <b>문법 구조와 표현 수준</b>을 기준으로 학생 글을 채점합니다. (학생 화면에는 보이지 않습니다)
       </div>
       <textarea id="t-model" placeholder="예: My name is Gyungsin.&#10;I like helping people."></textarea>
     </div>
 
-    <button class="btn btn-primary" onclick="generateQR()">✨ 학생용 QR코드 만들기</button>
+    <button class="btn btn-primary" onclick="generateStudentLink()">✨ 학생용 과제 주소 만들기</button>
 
-    <div id="qr-area">
-      <div style="font-weight: 700; color: #111827;">📱 학생들이 스마트폰 카메라로 스캔하세요!</div>
-      <div id="qrcode"></div>
-      <a id="direct-link" class="share-link" href="#" target="_blank">👉 미리보기 (새 창에서 학생 화면 열기)</a>
+    <div id="link-area">
+      <label class="label" style="margin-bottom: 0;">🔗 생성된 학생용 접속 주소</label>
+      <input type="text" id="share-url-input" class="url-box" readonly />
+      <button id="copy-url-btn" class="btn btn-success" onclick="copyShareUrl()">📋 주소 복사하기</button>
+      <button class="btn btn-dark" style="margin-top: 4px;" onclick="openStudentPreview()">👉 새 창에서 학생 화면 열기 (크롬 QR 생성용)</button>
     </div>
   </div>
 
@@ -166,13 +168,34 @@
   var currentTopic = "";
   var currentModel = "";
 
+  // 한글 안전 인코딩 / 디코딩 함수
+  function encodeData(obj) {
+    var jsonStr = JSON.stringify(obj);
+    var bytes = new TextEncoder().encode(jsonStr);
+    var binStr = "";
+    for (var i = 0; i < bytes.length; i++) {
+      binStr += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binStr);
+  }
+
+  function decodeData(base64Str) {
+    var binStr = atob(base64Str);
+    var bytes = new Uint8Array(binStr.length);
+    for (var i = 0; i < binStr.length; i++) {
+      bytes[i] = binStr.charCodeAt(i);
+    }
+    var jsonStr = new TextDecoder().decode(bytes);
+    return JSON.parse(jsonStr);
+  }
+
   window.onload = function() {
     var params = new URLSearchParams(window.location.search);
-    var encodedData = params.get("q");
+    var qData = params.get("q");
 
-    if (encodedData) {
+    if (qData) {
       try {
-        var decoded = JSON.parse(decodeURIComponent(escape(atob(encodedData))));
+        var decoded = decodeData(qData);
         currentTopic = decoded.topic || "";
         currentTemplate = decoded.template || "";
         currentModel = decoded.model || "";
@@ -196,7 +219,7 @@
     initTeacherView();
   }
 
-  function generateQR() {
+  function generateStudentLink() {
     var topic = document.getElementById("t-topic").value.trim();
     var template = document.getElementById("t-template").value.trim();
     var model = document.getElementById("t-model").value.trim();
@@ -206,22 +229,32 @@
       return;
     }
 
-    var payload = JSON.stringify({ topic: topic, template: template, model: model });
-    var encoded = btoa(unescape(encodeURIComponent(payload)));
+    var encoded = encodeData({ topic: topic, template: template, model: model });
     var baseUrl = window.location.origin + window.location.pathname;
-    var shareUrl = baseUrl + "?q=" + encoded;
+    var shareUrl = baseUrl + "?q=" + encodeURIComponent(encoded);
 
-    var qrContainer = document.getElementById("qrcode");
-    qrContainer.innerHTML = "";
+    document.getElementById("share-url-input").value = shareUrl;
+    document.getElementById("link-area").style.display = "flex";
 
-    var qrImg = document.createElement("img");
-    qrImg.alt = "학생용 과제 QR코드";
-    qrImg.src = "https://qrserver.com" + encodeURIComponent(shareUrl);
-    qrContainer.appendChild(qrImg);
+    var copyUrlBtn = document.getElementById("copy-url-btn");
+    copyUrlBtn.textContent = "📋 주소 복사하기";
+    copyUrlBtn.style.background = "var(--success)";
+  }
 
-    var linkEl = document.getElementById("direct-link");
-    linkEl.href = shareUrl;
-    document.getElementById("qr-area").style.display = "flex";
+  function copyShareUrl() {
+    var urlInput = document.getElementById("share-url-input");
+    urlInput.select();
+    urlInput.setSelectionRange(0, 99999);
+    document.execCommand("copy");
+
+    var copyUrlBtn = document.getElementById("copy-url-btn");
+    copyUrlBtn.textContent = "✅ 주소가 복사되었습니다! (수업 PPT 등에 붙여넣기 하세요)";
+    copyUrlBtn.style.background = "#047857";
+  }
+
+  function openStudentPreview() {
+    var shareUrl = document.getElementById("share-url-input").value;
+    window.open(shareUrl, "_blank");
   }
 
   function initStudentView() {
