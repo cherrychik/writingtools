@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>초등 영어 AI 작문 도우미</title>
-  <script src="https://cloudflare.com"></script>
   <style>
     :root {
       --primary: #4f46e5;
@@ -54,7 +53,8 @@
       display: none; flex-direction: column; align-items: center; text-align: center;
     }
     #qrcode { padding: 16px; background: white; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin: 12px 0; }
-    .share-link { font-size: 0.85rem; font-weight: 700; color: #4f46e5; word-break: break-all; margin-top: 8px; }
+    #qrcode img { display: block; width: 220px; height: 220px; }
+    .share-link { font-size: 0.9rem; font-weight: 700; color: #4f46e5; word-break: break-all; margin-top: 8px; display: inline-block; padding: 8px 14px; background: #eef2ff; border-radius: 10px; text-decoration: none; }
 
     .task-badge {
       display: inline-block; background: #eef2ff; color: var(--primary);
@@ -213,20 +213,11 @@
 
     var qrContainer = document.getElementById("qrcode");
     qrContainer.innerHTML = "";
-    
-    if (typeof QRCode === "undefined") {
-      alert("QR 생성기를 불러오는 중입니다. 잠시 후 다시 눌러주세요.");
-      return;
-    }
 
-    new QRCode(qrContainer, {
-      text: shareUrl,
-      width: 220,
-      height: 220,
-      colorDark: "#111827",
-      colorLight: "#ffffff",
-      correctLevel: QRCode.CorrectLevel.L
-    });
+    var qrImg = document.createElement("img");
+    qrImg.alt = "학생용 과제 QR코드";
+    qrImg.src = "https://qrserver.com" + encodeURIComponent(shareUrl);
+    qrContainer.appendChild(qrImg);
 
     var linkEl = document.getElementById("direct-link");
     linkEl.href = shareUrl;
