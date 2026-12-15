@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>초등 영어 AI 작문 도우미</title>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --success: #10b981;
+      --success-hover: #059669;
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #1f2937;
+    }
+    * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif; }
+    body {
+      margin: 0; padding: 20px 16px; background-color: var(--bg); color: var(--text);
+      display: flex; justify-content: center; align-items: flex-start; min-height: 100vh;
+    }
+    .container {
+      width: 100%; max-width: 540px; background: var(--card); border-radius: 20px;
+      padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.06);
+    }
+    h1 { font-size: 1.4rem; margin: 0 0 8px 0; text-align: center; color: #111827; }
+    .subtitle { font-size: 0.9rem; color: #6b7280; text-align: center; margin-bottom: 24px; line-height: 1.4; }
+    
+    .label { font-weight: 700; font-size: 0.95rem; margin-bottom: 6px; display: block; color: #374151; }
+    .hint { font-size: 0.82rem; color: #6b7280; margin-bottom: 10px; line-height: 1.4; background: #f9fafb; padding: 10px; border-radius: 8px; border-left: 3px solid var(--primary); }
+    input[type="text"], textarea, select {
+      width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 12px;
+      font-size: 1rem; transition: border-color 0.2s; outline: none;
+    }
+    input[type="text"]:focus, textarea:focus, select:focus { border-color: var(--primary); }
+    textarea { resize: vertical; min-height: 90px; line-height: 1.5; }
+    
+    .btn {
+      width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 1.05rem;
+      font-weight: 700; cursor: pointer; transition: all 0.2s; margin-top: 12px;
+      display: flex; justify-content: center; align-items: center; gap: 8px;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: white; }
+    .btn-success:hover { background: var(--success-hover); }
+    .btn-dark { background: #111827; color: white; margin-top: 0; }
+    .btn-dark:hover { background: #374151; }
+
+    #qr-area {
+      margin-top: 24px; padding-top: 20px; border-top: 2px dashed #e5e7eb;
+      display: none; flex-direction: column; align-items: center; text-align: center;
+    }
+    #qrcode { padding: 16px; background: white; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin: 12px 0; }
+    .share-link { font-size: 0.8rem; color: #4f46e5; word-break: break-all; margin-top: 8px; }
+
+    .task-badge {
+      display: inline-block; background: #eef2ff; color: var(--primary);
+      font-weight: 700; font-size: 0.85rem; padding: 6px 12px; border-radius: 20px; margin-bottom: 12px;
+    }
+    .sentence-box {
+      background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 16px;
+      padding: 20px; font-size: 1.15rem; line-height: 2.2; font-weight: 600; color: #1e293b;
+      margin-bottom: 20px; word-break: keep-all;
+    }
+    .blank-input {
+      display: inline-block; width: auto; min-width: 130px; max-width: 100%;
+      padding: 4px 10px; margin: 2px 4px; border: 2px solid var(--primary);
+      border-radius: 8px; font-size: 1.05rem; font-weight: 700; color: var(--primary);
+      background: #ffffff; text-align: center;
+    }
+    .blank-input::placeholder { color: #9ca3af; font-weight: 400; font-size: 0.9rem; }
+
+    .step-box { margin-top: 16px; }
+    .prompt-preview {
+      width: 100%; height: 110px; background: #f3f4f6; border: 1px solid #d1d5db;
+      border-radius: 12px; padding: 12px; font-size: 0.85rem; color: #4b5563;
+      margin-top: 12px; display: none;
+    }
+    .ai-launch-row {
+      display: flex; gap: 8px; margin-top: 12px; align-items: stretch;
+    }
+    .ai-launch-row select { flex: 1.2; font-weight: 700; background-color: #fff; }
+    .ai-launch-row button { flex: 1; }
+    
+    .teacher-switch {
+      display: block; text-align: center; margin-top: 24px; font-size: 0.8rem;
+      color: #9ca3af; text-decoration: underline; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div id="teacher-view" style="display: none;">
+    <h1>🍎 영어 작문 과제 출제 (교사용)</h1>
+    <p class="subtitle">학생들이 채울 부분을 대괄호 <b>[ ]</b>로 묶어서 입력하면<br>스마트폰용 빈칸 작문 QR코드가 생성됩니다.</p>
+
+    <div style="margin-bottom: 16px;">
+      <label class="label">1. 오늘의 학습 주제 (선택)</label>
+      <input type="text" id="t-topic" placeholder="예: 5단원. 가고 싶은 장소와 이유 말하기" />
+    </div>
+
+    <div>
+      <label class="label">2. 예시 문장 및 빈칸 지정</label>
+      <div class="hint">
+        💡 <b>작성 팁:</b> 학생이 직접 영어로 쓸 부분만 <b>[힌트]</b> 형태로 묶어주세요.<br>
+        예시: <code>I want to go to [가고 싶은 장소] because I like [좋아하는 것].</code><br>
+        (전체 문장을 쓰게 하려면 <code>[여기에 문장 전체를 쓰세요]</code>만 입력)
+      </div>
+      <textarea id="t-template" placeholder="I want to go to [가고 싶은 장소] because I like [좋아하는 활동]."></textarea>
+    </div>
+
+    <button class="btn btn-primary" onclick="generateQR()">✨ 학생용 QR코드 만들기</button>
+
+    <div id="qr-area">
+      <div style="font-weight: 700; color: #111827;">📱 학생들이 스마트폰 카메라로 스캔하세요!</div>
+      <div id="qrcode"></div>
+      <a id="direct-link" class="share-link" href="#" target="_blank">미리보기 (새 창에서 학생 화면 열기)</a>
+    </div>
+  </div>
+
+  <div id="student-view" style="display: none;">
+    <h1>✏️ 나만의 영어 작문 도우미</h1>
+    <div style="text-align: center;">
+      <span id="s-topic" class="task-badge" style="display: none;"></span>
+    </div>
+    <p class="subtitle">네모 칸에 알맞은 영어 단어나 문장을 채운 뒤<br>1번부터 3번 버튼을 차례대로 눌러주세요!</p>
+
+    <div id="s-sentence-container" class="sentence-box"></div>
+
+    <div class="step-box">
+      <button class="btn btn-primary" onclick="preparePrompt()">1️⃣ 내가 입력한 작문 검토 준비하기</button>
+      
+      <textarea id="generated-prompt" class="prompt-preview" readonly></textarea>
+
+      <button id="copy-btn" class="btn btn-success" onclick="copyPrompt()" style="display: none;">
+        2️⃣ 검토받을 내용 복사하기
+      </button>
+
+      <div id="launch-area" class="ai-launch-row" style="display: none;">
+        <select id="ai-selector">
+          <option value="https://google.com">제미나이 (Gemini)</option>
+          <option value="https://chatgpt.com">챗GPT (ChatGPT)</option>
+          <option value="https://wrtn.ai">뤼튼 (Wrtn)</option>
+          <option value="https://adot.ai">에이닷 / 모두의 AI</option>
+        </select>
+        <button class="btn btn-dark" onclick="openSelectedAI()">3️⃣ AI 접속하기</button>
+      </div>
+    </div>
+
+    <span class="teacher-switch" onclick="switchToTeacher()">교사용 출제 화면으로 돌아가기</span>
+  </div>
+</div>
+<script>
+  var currentTemplate = "";
+  var currentTopic = "";
+
+  window.onload = function() {
+    var params = new URLSearchParams(window.location.search);
+    var encodedData = params.get("q");
+
+    if (encodedData) {
+      try {
+        var decoded = JSON.parse(decodeURIComponent(escape(atob(encodedData))));
+        currentTopic = decoded.topic || "";
+        currentTemplate = decoded.template || "";
+        initStudentView();
+      } catch (e) {
+        alert("잘못된 과제 링크입니다. 교사용 화면으로 이동합니다.");
+        initTeacherView();
+      }
+    } else {
+      initTeacherView();
+    }
+  };
+
+  function initTeacherView() {
+    document.getElementById("teacher-view").style.display = "block";
+    document.getElementById("student-view").style.display = "none";
+  }
+
+  function switchToTeacher() {
+    window.history.pushState({}, document.title, window.location.pathname);
+    initTeacherView();
+  }
+
+  function generateQR() {
+    var topic = document.getElementById("t-topic").value.trim();
+    var template = document.getElementById("t-template").value.trim();
+
+    if (!template) {
+      alert("예시 문장을 입력해 주세요!");
+      return;
+    }
+
+    var payload = JSON.stringify({ topic: topic, template: template });
+    var encoded = btoa(unescape(encodeURIComponent(payload)));
+    var baseUrl = window.location.origin + window.location.pathname;
+    var shareUrl = baseUrl + "?q=" + encoded;
+
+    var qrContainer = document.getElementById("qrcode");
+    qrContainer.innerHTML = "";
+    new QRCode(qrContainer, {
+      text: shareUrl,
+      width: 220,
+      height: 220,
+      colorDark: "#111827",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.M
+    });
+
+    var linkEl = document.getElementById("direct-link");
+    linkEl.href = shareUrl;
+    document.getElementById("qr-area").style.display = "flex";
+  }
+
+  function initStudentView() {
+    document.getElementById("teacher-view").style.display = "none";
+    document.getElementById("student-view").style.display = "block";
+
+    var topicBadge = document.getElementById("s-topic");
+    if (currentTopic) {
+      topicBadge.textContent = "📌 " + currentTopic;
+      topicBadge.style.display = "inline-block";
+    }
+
+    var container = document.getElementById("s-sentence-container");
+    container.innerHTML = "";
+
+    var parts = currentTemplate.split(/(\[[^\]]+\])/g);
+    var inputIndex = 0;
+
+    parts.forEach(function(part) {
+      if (part.startsWith("[") && part.endsWith("]")) {
+        var placeholderText = part.slice(1, -1);
+        var input = document.createElement("input");
+        input.type = "text";
+        input.className = "blank-input";
+        input.placeholder = placeholderText;
+        input.dataset.index = inputIndex++;
+
+        input.addEventListener("input", function() {
+          this.style.width = Math.max(130, (this.value.length + 3) * 11) + "px";
+        });
+        container.appendChild(input);
+      } else {
+        var span = document.createElement("span");
+        span.textContent = part;
+        container.appendChild(span);
+      }
+    });
+  }
+
+  function preparePrompt() {
+    var inputs = document.querySelectorAll(".blank-input");
+    var studentAnswers = [];
+    var isEmpty = false;
+
+    inputs.forEach(function(inp) {
+      var val = inp.value.trim();
+      if (!val) isEmpty = true;
+      studentAnswers.push(val);
+    });
+
+    if (inputs.length > 0 && isEmpty) {
+      alert("빈칸을 모두 채운 뒤에 버튼을 눌러주세요!");
+      return;
+    }
+
+    var idx = 0;
+    var completedSentence = currentTemplate.replace(/\[[^\]]+\]/g, function() {
+      return studentAnswers[idx++];
+    });
+
+    var promptText =
+      "나는 한국 초등학생이야. 영어 수업 시간에 선생님이 주신 예시 문장 구조에 맞춰 영작을 해봤어.\n" +
+      "아래 내 문장을 검토해 줘!\n\n" +
+      "- 선생님이 주신 문장 틀: \"" + currentTemplate + "\"\n" +
+      "- 내가 완성한 영어 문장: \"" + completedSentence + "\"\n\n" +
+      "[요청사항]\n" +
+      "1. 내가 빈칸에 쓴 단어나 어구가 문장 틀의 뜻과 문법에 자연스럽게 어울리는지 확인해 줘.\n" +
+      "2. 잘한 점을 먼저 따뜻하게 칭찬해 줘.\n" +
+      "3. 스펠링이나 문법이 틀린 부분이 있다면 올바른 문장으로 고쳐주고, 왜 그렇게 고쳐야 하는지 초등학생이 이해하기 쉽게 쉬운 한국어로 설명해 줘.";
+
+    var previewBox = document.getElementById("generated-prompt");
+    previewBox.value = promptText;
+    previewBox.style.display = "block";
+
+    document.getElementById("copy-btn").style.display = "flex";
+    document.getElementById("launch-area").style.display = "flex";
+
+    var copyBtn = document.getElementById("copy-btn");
+    copyBtn.textContent = "2️⃣ 검토받을 내용 복사하기";
+    copyBtn.style.background = "var(--success)";
+  }
+
+  function copyPrompt() {
+    var previewBox = document.getElementById("generated-prompt");
+    previewBox.select();
+    previewBox.setSelectionRange(0, 99999);
+
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(previewBox.value).then(onCopySuccess).catch(function() {
+        document.execCommand("copy");
+        onCopySuccess();
+      });
+    } else {
+      document.execCommand("copy");
+      onCopySuccess();
+    }
+  }
+
+  function onCopySuccess() {
+    var copyBtn = document.getElementById("copy-btn");
+    copyBtn.textContent = "✅ 복사 완료! 이제 3번을 눌러 AI에 붙여넣으세요";
+    copyBtn.style.background = "#047857";
+  }
+
+  function openSelectedAI() {
+    var url = document.getElementById("ai-selector").value;
+    window.open(url, "_blank");
+  }
+</script>
+</body>
+</html>
